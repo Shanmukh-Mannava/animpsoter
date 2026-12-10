@@ -1,0 +1,42 @@
+{
+  "shonen": {
+    "name": "Shonen Legends",
+    "description": "Iconic battle shonen, tournaments, power-ups, and rivalries.",
+    "emoji": "⚔️"
+  },
+  "seinen": {
+    "name": "Dark & Seinen",
+    "description": "Psychological thrillers, grim worlds, and mature storytelling.",
+    "emoji": "🩸"
+  },
+  "isekai": {
+    "name": "Isekai & Fantasy",
+    "description": "Reincarnated heroes, guild quests, demon lords, and magic.",
+    "emoji": "🌀"
+  },
+  "romance": {
+    "name": "Romance & Slice of Life",
+    "description": "Heartfelt confessions, school festivals, comedy, and cozy vibes.",
+    "emoji": "🌸"
+  },
+  "sports": {
+    "name": "Sports & Hype",
+    "description": "Rivalries, nationals, impossible shots, and pure adrenaline.",
+    "emoji": "🏐"
+  },
+  "ghibli_movies": {
+    "name": "Ghibli & Anime Films",
+    "description": "Timeless cinema, breathtaking worlds, and theatrical masterpieces.",
+    "emoji": "🎬"
+  },
+  "characters": {
+    "name": "Iconic Characters",
+    "description": "Legends, villains, anti-heroes, and fan favorites across anime.",
+    "emoji": "🎭"
+  },
+  "powers_items": {
+    "name": "Powers, Weapons & Lore",
+    "description": "Famous techniques, cursed artifacts, organizations, and worlds.",
+    "emoji": "⚡"
+  }
+}
