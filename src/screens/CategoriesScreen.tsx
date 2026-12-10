@@ -8,12 +8,16 @@ import { AI_CUSTOM_CATEGORY_ID, CATEGORY_IDS } from '../i18n/locales'
 import type { CustomAiPack } from '../game/types'
 import { generateAnimeDeckWithGemini } from '../lib/gemini'
 import { todayISO } from '../game/persistence'
+import { LEVELS, filterByLevel } from '../game/difficulty'
+import type { Level } from '../game/difficulty'
 
 type Props = {
   selected: string[]
   customAiPack: CustomAiPack | null
   geminiApiKey: string
   geminiModel: string
+  level: Level
+  onLevel: (l: Level) => void
   onToggle: (id: string) => void
   onSelectMany: (ids: string[]) => void
   onSetCustomAiPack: (pack: CustomAiPack | null) => void
@@ -33,6 +37,8 @@ export function CategoriesScreen({
   customAiPack,
   geminiApiKey,
   geminiModel,
+  level,
+  onLevel,
   onToggle,
   onSelectMany,
   onSetCustomAiPack,
@@ -45,7 +51,10 @@ export function CategoriesScreen({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const hasKey = geminiApiKey.trim().length > 0
+  const advanced = level === 'advanced'
+  const hasKey = advanced && geminiApiKey.trim().length > 0
+  const eligible = selected.filter((id) => advanced || id !== AI_CUSTOM_CATEGORY_ID).length
+  const words = bundle ? filterByLevel(bundle.words, level) : {}
   const allIds: string[] = customAiPack ? [...CATEGORY_IDS, AI_CUSTOM_CATEGORY_ID] : [...CATEGORY_IDS]
   const allSelected = allIds.every((id) => selected.includes(id))
 
@@ -67,10 +76,10 @@ export function CategoriesScreen({
   return (
     <Screen
       footer={
-        <Button onClick={onContinue} disabled={selected.length < 1}>
+        <Button onClick={onContinue} disabled={eligible < 1}>
           <span className="flex items-center justify-between w-full">
             <span>{t('categories.continue')}</span>
-            <span className="text-sm font-medium opacity-60">{t('categories.countSuffix', { count: selected.length })}</span>
+            <span className="text-sm font-medium opacity-60">{t('categories.countSuffix', { count: eligible })}</span>
           </span>
         </Button>
       }
@@ -84,6 +93,22 @@ export function CategoriesScreen({
           </button>
         }
       />
+
+      <div className="grid grid-cols-3 gap-2 mb-3" role="radiogroup" aria-label="Difficulty">
+        {LEVELS.map((l) => (
+          <button
+            key={l.id}
+            type="button"
+            role="radio"
+            aria-checked={level === l.id}
+            onClick={() => onLevel(l.id)}
+            className={`panel px-2 py-2.5 text-center ${level === l.id ? 'panel-on' : ''}`}
+          >
+            <div className="font-bold text-sm">{l.label}</div>
+            <div className="text-[0.6875rem] text-muted leading-tight mt-0.5">{l.blurb}</div>
+          </button>
+        ))}
+      </div>
 
       <div className="stagger flex-1 scroll-y space-y-2.5 pb-2 pr-1">
         {hasKey && (
@@ -125,7 +150,7 @@ export function CategoriesScreen({
           </form>
         )}
 
-        {customAiPack && (
+        {advanced && customAiPack && (
           <DeckRow
             on={selected.includes(AI_CUSTOM_CATEGORY_ID)}
             onClick={() => onToggle(AI_CUSTOM_CATEGORY_ID)}
@@ -146,7 +171,7 @@ export function CategoriesScreen({
               icon={<span className="text-2xl leading-none">{meta.emoji}</span>}
               name={meta.name}
               description={meta.description}
-              count={bundle?.words[id]?.length}
+              count={words[id]?.length}
             />
           )
         })}

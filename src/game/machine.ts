@@ -21,7 +21,7 @@ type Action =
   | { type: 'toggleCategory'; id: string }
   | { type: 'setCustomAiPack'; pack: CustomAiPack | null }
   | { type: 'setSettings'; settings: Settings }
-  | { type: 'startRound'; words: Record<string, CategoryWord[]> }
+  | { type: 'startRound'; words: Record<string, CategoryWord[]>; useCustomAi?: boolean }
   | { type: 'advanceReveal' }
   | { type: 'finishPlay' }
   | { type: 'castVote'; voter: number; target: number }
@@ -134,7 +134,7 @@ export function reducer(state: GameState, action: Action): GameState {
         state.selectedCategoryIds,
         action.words,
         state.settings,
-        state.customAiPack,
+        action.useCustomAi === false ? null : state.customAiPack,
       )
       if (!round) return state
       const today = todayISO()

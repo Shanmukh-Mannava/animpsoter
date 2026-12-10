@@ -9,6 +9,8 @@ import {
   savePlayers,
   saveSettings,
 } from './game/persistence'
+import { filterByLevel, loadLevel, saveLevel } from './game/difficulty'
+import type { Level } from './game/difficulty'
 import { withTransition } from './lib/navigate'
 import { installGlobalFx } from './lib/fx'
 import { Button } from './components/Button'
@@ -32,6 +34,8 @@ function Game() {
   const t = useT()
   const install = useInstallPrompt()
   const [showInstallToast, setShowInstallToast] = useState(true)
+  const [level, setLevel] = useState<Level>(loadLevel)
+  useEffect(() => saveLevel(level), [level])
 
   useEffect(() => savePlayers(state.players), [state.players])
   useEffect(() => saveCategories(state.selectedCategoryIds), [state.selectedCategoryIds])
@@ -55,6 +59,12 @@ function Game() {
   }
 
   if (!bundle) return null
+
+  const begin = (): Action => ({
+    type: 'startRound',
+    words: filterByLevel(bundle.words, level),
+    useCustomAi: level === 'advanced',
+  })
 
   switch (state.phase) {
     case 'home':
@@ -110,6 +120,8 @@ function Game() {
           customAiPack={state.customAiPack}
           geminiApiKey={state.settings.geminiApiKey}
           geminiModel={state.settings.geminiModel}
+          level={level}
+          onLevel={setLevel}
           onToggle={(id) => dispatch({ type: 'toggleCategory', id })}
           onSelectMany={(ids) => {
             for (const existing of state.selectedCategoryIds) {
@@ -147,7 +159,7 @@ function Game() {
           onChange={(s) => dispatch({ type: 'setSettings', settings: s })}
           onEditPlayers={() => navigate({ type: 'openPlayers', origin: 'settings' })}
           onBack={back}
-          onStart={() => navigate({ type: 'startRound', words: bundle.words })}
+          onStart={() => navigate(begin())}
         />
       )
     }
@@ -248,7 +260,7 @@ function Game() {
               winner={state.winner ?? 'imposter'}
               word={state.round.word}
               imposterNames={imposterNames}
-              onPlayAgain={() => navigate({ type: 'startRound', words: bundle.words })}
+              onPlayAgain={() => navigate(begin())}
               onHome={() => navigate({ type: 'reset' }, 'back')}
             />
           )
@@ -294,7 +306,7 @@ function Game() {
           winner={state.winner}
           word={state.round.word}
           imposterNames={imposterNames}
-          onPlayAgain={() => navigate({ type: 'startRound', words: bundle.words })}
+          onPlayAgain={() => navigate(begin())}
           onHome={() => navigate({ type: 'reset' }, 'back')}
         />
       )
