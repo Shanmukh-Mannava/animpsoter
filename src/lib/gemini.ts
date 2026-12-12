@@ -32,7 +32,12 @@ export async function generateAnimeDeckWithGemini(
     `Return ONLY a JSON array of objects with "word" and "hint" string keys.`,
   ].join('\n')
 
-  const response = await fetch(endpoint, {
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), 25000)
+  let response: Response
+  try {
+    response = await fetch(endpoint, {
+      signal: ctrl.signal,
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -57,6 +62,15 @@ export async function generateAnimeDeckWithGemini(
       },
     }),
   })
+  } catch (err) {
+    throw new Error(
+      err instanceof DOMException && err.name === 'AbortError'
+        ? 'Gemini took too long. Check your connection and try again.'
+        : 'Could not reach Gemini. Check your connection and try again.',
+    )
+  } finally {
+    clearTimeout(timer)
+  }
 
   if (!response.ok) {
     if (response.status === 400 || response.status === 403) {

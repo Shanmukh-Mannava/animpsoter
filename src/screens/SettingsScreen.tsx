@@ -74,14 +74,29 @@ export function SettingsScreen({
 
         <div className="panel divide-y-2 divide-edge">
           <SettingRow title={t('settings.imposters.title')}>
-            <Stepper
-              value={settings.imposterCount}
-              min={1}
-              max={Math.max(1, playerCount - 1)}
-              decreaseLabel={t('settings.imposters.decrease')}
-              increaseLabel={t('settings.imposters.increase')}
-              onChange={(n) => onChange({ ...settings, imposterCount: n })}
-            />
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-pressed={settings.randomImposters}
+                aria-label="Random number of imposters"
+                onClick={() => onChange({ ...settings, randomImposters: !settings.randomImposters })}
+                className={`icon-btn ${settings.randomImposters ? '!border-accent !bg-accent' : ''}`}
+              >
+                🎲
+              </button>
+              {settings.randomImposters ? (
+                <span className="text-sm font-semibold text-accent px-2">Random</span>
+              ) : (
+              <Stepper
+                value={settings.imposterCount}
+                min={1}
+                max={Math.max(1, playerCount - 1)}
+                decreaseLabel={t('settings.imposters.decrease')}
+                increaseLabel={t('settings.imposters.increase')}
+                onChange={(n) => onChange({ ...settings, imposterCount: n })}
+              />
+              )}
+            </div>
           </SettingRow>
 
           <SettingRow

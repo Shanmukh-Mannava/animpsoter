@@ -23,7 +23,11 @@ export const CATEGORY_IDS = [
   'powers_items',
 ] as const
 
+/** Legacy single-deck id, migrated to `ai:legacy`. */
 export const AI_CUSTOM_CATEGORY_ID = 'ai_custom'
+export const AI_DECK_PREFIX = 'ai:'
+export const aiDeckCategoryId = (deckId: string) => `${AI_DECK_PREFIX}${deckId}`
+export const isAiDeckCategory = (id: string) => id.startsWith(AI_DECK_PREFIX)
 
 export async function loadLocaleBundle(locale: Locale): Promise<LocaleBundle> {
   const ui = (await import(`../locales/${locale}/ui.json`)).default as Record<string, string>

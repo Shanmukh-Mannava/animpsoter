@@ -4,7 +4,7 @@ import { Button } from '../components/Button'
 import { Check } from '../components/PickList'
 import { ScreenHeader } from '../components/ScreenHeader'
 import { useLocale, useT } from '../i18n/LocaleProvider'
-import { AI_CUSTOM_CATEGORY_ID, CATEGORY_IDS } from '../i18n/locales'
+import { CATEGORY_IDS, aiDeckCategoryId, isAiDeckCategory } from '../i18n/locales'
 import type { CustomAiPack } from '../game/types'
 import { generateAnimeDeckWithGemini } from '../lib/gemini'
 import { todayISO } from '../game/persistence'
@@ -13,14 +13,17 @@ import type { Level } from '../game/difficulty'
 
 type Props = {
   selected: string[]
-  customAiPack: CustomAiPack | null
+  customDecks: CustomAiPack[]
   geminiApiKey: string
   geminiModel: string
   level: Level
   onLevel: (l: Level) => void
   onToggle: (id: string) => void
   onSelectMany: (ids: string[]) => void
-  onSetCustomAiPack: (pack: CustomAiPack | null) => void
+  onAddDeck: (deck: CustomAiPack) => void
+  onRemoveDeck: (id: string) => void
+  onAddWord: (id: string, word: string, hint: string) => void
+  onRemoveWord: (id: string, index: number) => void
   onContinue: () => void
   onBack: () => void
 }
@@ -34,28 +37,31 @@ const PRESET_PROMPTS = [
 
 export function CategoriesScreen({
   selected,
-  customAiPack,
+  customDecks,
   geminiApiKey,
   geminiModel,
   level,
   onLevel,
   onToggle,
   onSelectMany,
-  onSetCustomAiPack,
+  onAddDeck,
+  onRemoveDeck,
+  onAddWord,
+  onRemoveWord,
   onContinue,
   onBack,
 }: Props) {
   const t = useT()
   const { bundle } = useLocale()
-  const [topic, setTopic] = useState(customAiPack?.topic ?? '')
+  const [topic, setTopic] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const advanced = level === 'advanced'
   const hasKey = advanced && geminiApiKey.trim().length > 0
-  const eligible = selected.filter((id) => advanced || id !== AI_CUSTOM_CATEGORY_ID).length
+  const eligible = selected.filter((id) => advanced || !isAiDeckCategory(id)).length
   const words = bundle ? filterByLevel(bundle.words, level) : {}
-  const allIds: string[] = customAiPack ? [...CATEGORY_IDS, AI_CUSTOM_CATEGORY_ID] : [...CATEGORY_IDS]
+  const allIds: string[] = [...CATEGORY_IDS, ...customDecks.map((d) => aiDeckCategoryId(d.id))]
   const allSelected = allIds.every((id) => selected.includes(id))
 
   const handleGenerate = async (customTopic?: string) => {
@@ -65,7 +71,9 @@ export function CategoriesScreen({
     setError(null)
     try {
       const words = await generateAnimeDeckWithGemini(geminiApiKey, query, geminiModel, 24)
-      onSetCustomAiPack({ topic: query, words, createdAt: todayISO() })
+      const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
+      onAddDeck({ id, topic: query, words, createdAt: todayISO() })
+      setTopic('')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to generate anime deck.')
     } finally {
@@ -76,10 +84,10 @@ export function CategoriesScreen({
   return (
     <Screen
       footer={
-        <Button onClick={onContinue} disabled={eligible < 1}>
+        <Button onClick={onContinue} disabled={eligible < 1 || loading}>
           <span className="flex items-center justify-between w-full">
             <span>{t('categories.continue')}</span>
-            <span className="text-sm font-medium opacity-60">{t('categories.countSuffix', { count: eligible })}</span>
+            <span key={eligible} className="pop text-sm font-medium opacity-60">{loading ? 'Generating…' : t('categories.countSuffix', { count: eligible })}</span>
           </span>
         </Button>
       }
@@ -114,10 +122,13 @@ export function CategoriesScreen({
         {hasKey && (
           <form
             onSubmit={(e) => { e.preventDefault(); handleGenerate() }}
-            className="panel p-4 space-y-3 border-dashed"
+            className={`ai-box p-4 space-y-3 ${loading ? 'ai-box--busy' : ''}`}
           >
             <div>
-              <div className="font-semibold">{t('aiDeck.title')}</div>
+              <div className="font-semibold flex items-center gap-2">
+                <span className="ai-tag">AI</span>
+                {t('aiDeck.title')}
+              </div>
               <div className="text-xs text-muted mt-0.5 leading-snug">{t('aiDeck.subtitle')}</div>
             </div>
             <div className="flex gap-2">
@@ -127,9 +138,9 @@ export function CategoriesScreen({
                 placeholder={t('aiDeck.placeholder')}
                 disabled={loading}
                 maxLength={60}
-                className="field flex-1 min-w-0 h-10 px-3.5 text-sm"
+                className="field ai-field flex-1 min-w-0 h-10 px-3.5 text-sm"
               />
-              <button type="submit" disabled={!topic.trim() || loading} className="btn btn-primary btn-sm !w-auto shrink-0">
+              <button type="submit" disabled={!topic.trim() || loading} className="btn btn-ai btn-sm !w-auto shrink-0">
                 {loading ? t('aiDeck.generating') : t('aiDeck.generate')}
               </button>
             </div>
@@ -140,25 +151,29 @@ export function CategoriesScreen({
                   type="button"
                   disabled={loading}
                   onClick={() => { setTopic(preset); handleGenerate(preset) }}
-                  className="text-xs px-2.5 py-1 rounded-md border-2 border-edge text-muted active:text-paper active:border-accent disabled:opacity-40"
+                  className="ai-chip"
                 >
                   {preset}
                 </button>
               ))}
             </div>
             {error && <p className="text-xs text-bad">{error}</p>}
+            {loading && <div className="ai-bar" aria-hidden />}
           </form>
         )}
 
-        {advanced && customAiPack && (
-          <DeckRow
-            on={selected.includes(AI_CUSTOM_CATEGORY_ID)}
-            onClick={() => onToggle(AI_CUSTOM_CATEGORY_ID)}
-            icon={<span className="font-display text-sm text-accent">AI</span>}
-            name={t('aiDeck.activeTitle', { topic: customAiPack.topic })}
-            description={t('aiDeck.activeDesc', { count: customAiPack.words.length })}
-          />
-        )}
+        {advanced &&
+          customDecks.map((deck) => (
+            <AiDeck
+              key={deck.id}
+              deck={deck}
+              on={selected.includes(aiDeckCategoryId(deck.id))}
+              onToggle={() => onToggle(aiDeckCategoryId(deck.id))}
+              onRemoveDeck={() => onRemoveDeck(deck.id)}
+              onAddWord={(word, hint) => onAddWord(deck.id, word, hint)}
+              onRemoveWord={(i) => onRemoveWord(deck.id, i)}
+            />
+          ))}
 
         {CATEGORY_IDS.map((id) => {
           const meta = bundle?.categories[id]
@@ -213,5 +228,79 @@ function DeckRow({
       </div>
       <Check on={on} />
     </button>
+  )
+}
+
+function AiDeck({
+  deck,
+  on,
+  onToggle,
+  onRemoveDeck,
+  onAddWord,
+  onRemoveWord,
+}: {
+  deck: CustomAiPack
+  on: boolean
+  onToggle: () => void
+  onRemoveDeck: () => void
+  onAddWord: (word: string, hint: string) => void
+  onRemoveWord: (index: number) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [word, setWord] = useState('')
+  const [hint, setHint] = useState('')
+  const [confirmDelete, setConfirmDelete] = useState(false)
+
+  const add = () => {
+    if (!word.trim()) return
+    onAddWord(word, hint)
+    setWord('')
+    setHint('')
+  }
+
+  return (
+    <div className="space-y-1.5">
+      <DeckRow
+        on={on}
+        onClick={onToggle}
+        icon={<span className="font-display text-sm text-accent">AI</span>}
+        name={deck.topic}
+        description={`${deck.words.length} words`}
+        count={undefined}
+      />
+      <div className="flex gap-4 px-1">
+        <button type="button" onClick={() => setOpen((o) => !o)} className="text-xs font-semibold text-accent active:opacity-70">
+          {open ? 'Close' : '+ Add word / Edit'}
+        </button>
+        <button
+          type="button"
+          onClick={() => (confirmDelete ? onRemoveDeck() : setConfirmDelete(true))}
+          onBlur={() => setConfirmDelete(false)}
+          className="text-xs font-semibold text-muted active:opacity-70"
+        >
+          {confirmDelete ? 'Tap again to delete' : 'Delete deck'}
+        </button>
+      </div>
+      {open && (
+        <div className="panel p-3 space-y-2.5">
+          <form onSubmit={(e) => { e.preventDefault(); add() }} className="space-y-2">
+            <input value={word} onChange={(e) => setWord(e.target.value)} placeholder="Word (e.g. Kill la Kill)" maxLength={50} className="field w-full h-10 px-3.5 text-sm" />
+            <div className="flex gap-2">
+              <input value={hint} onChange={(e) => setHint(e.target.value)} placeholder="Hint (optional)" maxLength={40} className="field flex-1 min-w-0 h-10 px-3.5 text-sm" />
+              <button type="submit" disabled={!word.trim()} className="btn btn-primary btn-sm !w-auto shrink-0">Add</button>
+            </div>
+          </form>
+          <ul className="max-h-44 scroll-y space-y-1">
+            {deck.words.map((w, i) => (
+              <li key={`${w.word}-${i}`} className="flex items-center gap-2 text-sm">
+                <span className="flex-1 min-w-0 truncate">{w.word}</span>
+                <span className="text-xs text-muted truncate max-w-[40%]">{w.hint}</span>
+                <button type="button" aria-label={`Remove ${w.word}`} disabled={deck.words.length <= 1} onClick={() => onRemoveWord(i)} className="text-muted px-1 active:text-bad disabled:opacity-30">✕</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   )
 }

@@ -5,7 +5,7 @@ import { arePlayersStale, initialState, reducer } from './game/machine'
 import type { Action } from './game/machine'
 import {
   saveCategories,
-  saveCustomAiPack,
+  saveCustomDecks,
   savePlayers,
   saveSettings,
 } from './game/persistence'
@@ -14,6 +14,7 @@ import type { Level } from './game/difficulty'
 import { withTransition } from './lib/navigate'
 import { installGlobalFx } from './lib/fx'
 import { Button } from './components/Button'
+import { Backdrop } from './components/Backdrop'
 import { InstallToast } from './components/InstallToast'
 import { HomeScreen } from './screens/HomeScreen'
 import { PlayersScreen } from './screens/PlayersScreen'
@@ -39,7 +40,7 @@ function Game() {
 
   useEffect(() => savePlayers(state.players), [state.players])
   useEffect(() => saveCategories(state.selectedCategoryIds), [state.selectedCategoryIds])
-  useEffect(() => saveCustomAiPack(state.customAiPack), [state.customAiPack])
+  useEffect(() => saveCustomDecks(state.customDecks), [state.customDecks])
   useEffect(() => saveSettings(state.settings), [state.settings])
 
   const navigate = useCallback(
@@ -66,6 +67,7 @@ function Game() {
     useCustomAi: level === 'advanced',
   })
 
+  const screen = (() => {
   switch (state.phase) {
     case 'home':
       return (
@@ -117,7 +119,7 @@ function Game() {
       return (
         <CategoriesScreen
           selected={state.selectedCategoryIds}
-          customAiPack={state.customAiPack}
+          customDecks={state.customDecks}
           geminiApiKey={state.settings.geminiApiKey}
           geminiModel={state.settings.geminiModel}
           level={level}
@@ -131,7 +133,10 @@ function Game() {
               if (!state.selectedCategoryIds.includes(id)) dispatch({ type: 'toggleCategory', id })
             }
           }}
-          onSetCustomAiPack={(pack) => dispatch({ type: 'setCustomAiPack', pack })}
+          onAddDeck={(deck) => dispatch({ type: 'addCustomDeck', deck })}
+          onRemoveDeck={(id) => dispatch({ type: 'removeCustomDeck', id })}
+          onAddWord={(id, word, hint) => dispatch({ type: 'addCustomWord', id, word, hint })}
+          onRemoveWord={(id, index) => dispatch({ type: 'removeCustomWord', id, index })}
           onContinue={() => navigate({ type: 'openSettings', origin: 'categories', unlockApi: false })}
           onBack={() => navigate({ type: 'goto', phase: 'home' }, 'back')}
         />
@@ -315,6 +320,14 @@ function Game() {
     default:
       return null
   }
+  })()
+
+  return (
+    <>
+      <Backdrop phase={state.phase} />
+      {screen}
+    </>
+  )
 }
 
 export default function App() {

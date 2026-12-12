@@ -2,20 +2,20 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import {
   DEFAULT_SETTINGS,
   loadCategories,
-  loadCustomAiPack,
+  loadCustomDecks,
   loadLastPlayed,
   loadLocale,
   loadPlayers,
   loadSettings,
   saveCategories,
-  saveCustomAiPack,
+  saveCustomDecks,
   saveLastPlayed,
   saveLocale,
   savePlayers,
   saveSettings,
   todayISO,
 } from './persistence'
-import { AI_CUSTOM_CATEGORY_ID } from '../i18n/locales'
+import { AI_CUSTOM_CATEGORY_ID, aiDeckCategoryId } from '../i18n/locales'
 
 beforeEach(() => {
   localStorage.clear()
@@ -29,21 +29,27 @@ describe('loadPlayers', () => {
 })
 
 describe('loadCategories', () => {
-  it('keeps only anime category IDs and ai_custom', () => {
-    saveCategories(['shonen', 'unknown', 'seinen', AI_CUSTOM_CATEGORY_ID])
-    expect(loadCategories()).toEqual(['shonen', 'seinen', AI_CUSTOM_CATEGORY_ID])
+  it('keeps known IDs and AI decks, migrating legacy ai_custom', () => {
+    saveCategories(['shonen', 'unknown', 'seinen', AI_CUSTOM_CATEGORY_ID, 'ai:x1'])
+    expect(loadCategories()).toEqual(['shonen', 'seinen', aiDeckCategoryId('legacy'), 'ai:x1'])
   })
 })
 
-describe('customAiPack persistence', () => {
-  it('round-trips a custom AI anime pack', () => {
+describe('custom AI decks persistence', () => {
+  it('round-trips AI decks', () => {
     const pack = {
+      id: 'a1',
       topic: 'Studio Trigger',
       words: [{ word: 'Kill la Kill', hint: 'Life Fibers' }],
       createdAt: '2026-12-09',
     }
-    saveCustomAiPack(pack)
-    expect(loadCustomAiPack()).toEqual(pack)
+    saveCustomDecks([pack])
+    expect(loadCustomDecks()).toEqual([pack])
+  })
+
+  it('migrates the old single deck', () => {
+    localStorage.setItem('imposter:customAiPack', JSON.stringify({ topic: 'Old', words: [{ word: 'X', hint: 'y' }], createdAt: '2026-12-01' }))
+    expect(loadCustomDecks()).toEqual([{ id: 'legacy', topic: 'Old', words: [{ word: 'X', hint: 'y' }], createdAt: '2026-12-01' }])
   })
 })
 

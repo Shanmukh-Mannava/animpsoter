@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { startRound, tallyVotes } from './round'
 import type { CategoryWord, Settings } from './types'
-import { AI_CUSTOM_CATEGORY_ID } from '../i18n/locales'
+import { aiDeckCategoryId } from '../i18n/locales'
 
 const SETTINGS: Settings = {
   imposterCount: 1,
+  randomImposters: false,
   roundSeconds: 120,
   roundSecondsCustom: true,
   hintsEnabled: true,
@@ -66,13 +67,29 @@ describe('startRound', () => {
   it('supports custom AI-generated anime decks', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0)
     const customPack = {
+      id: 'm1',
       topic: '90s Mecha',
       words: [{ word: 'Gundam Wing', hint: 'Space colony mobile suits' }],
       createdAt: '2026-12-09',
     }
-    const r = startRound(['A', 'B', 'C'], [AI_CUSTOM_CATEGORY_ID], SAMPLE_WORDS, SETTINGS, customPack)!
-    expect(r.categoryId).toBe(AI_CUSTOM_CATEGORY_ID)
+    const r = startRound(['A', 'B', 'C'], [aiDeckCategoryId('m1')], SAMPLE_WORDS, SETTINGS, [customPack])!
+    expect(r.categoryId).toBe(aiDeckCategoryId('m1'))
     expect(r.categoryLabel).toBe('AI: 90s Mecha')
     expect(r.word).toBe('Gundam Wing')
+  })
+})
+
+describe('random imposters', () => {
+  it('ranges from 1 up to everyone', () => {
+    const players = ['A', 'B', 'C', 'D', 'E', 'F']
+    const seen = new Set<number>()
+    for (let i = 0; i < 200; i++) {
+      const r = startRound(players, ['seinen'], SAMPLE_WORDS, { ...SETTINGS, randomImposters: true })!
+      expect(r.imposterIndices.length).toBeGreaterThanOrEqual(1)
+      expect(r.imposterIndices.length).toBeLessThanOrEqual(6)
+      seen.add(r.imposterIndices.length)
+    }
+    expect(seen.size).toBeGreaterThan(3)
+    expect(seen.has(6)).toBe(true)
   })
 })

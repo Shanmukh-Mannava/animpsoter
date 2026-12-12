@@ -256,6 +256,7 @@ export function installGlobalFx(): () => void {
     if (!target) return
     const tile = target.closest<HTMLElement>('button.panel')
     if (tile) pulse(tile)
+    if ((tile || target.closest('.btn')) && 'vibrate' in navigator) navigator.vibrate(8)
     const btn = target.closest<HTMLButtonElement>('.btn:not(:disabled)')
     if (btn) {
       const r = btn.getBoundingClientRect()

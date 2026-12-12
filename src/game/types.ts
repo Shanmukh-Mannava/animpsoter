@@ -4,6 +4,8 @@ export type VoteMode = 'individual' | 'group'
 
 export type Settings = {
   imposterCount: number
+  /** Pick the number of imposters at random each round, so nobody knows it. */
+  randomImposters: boolean
   roundSeconds: number
   roundSecondsCustom: boolean
   hintsEnabled: boolean
@@ -17,6 +19,7 @@ export type Settings = {
 export type CategoryWord = { word: string; hint: string }
 
 export type CustomAiPack = {
+  id: string
   topic: string
   words: CategoryWord[]
   createdAt: string
@@ -55,7 +58,7 @@ export type GameState = {
   phase: Phase
   players: string[]
   selectedCategoryIds: string[]
-  customAiPack: CustomAiPack | null
+  customDecks: CustomAiPack[]
   settings: Settings
   cursor: number
   round: Round | null

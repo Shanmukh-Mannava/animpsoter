@@ -1,11 +1,12 @@
 import type { CustomAiPack, Locale, Settings } from './types'
-import { AI_CUSTOM_CATEGORY_ID, CATEGORY_IDS } from '../i18n/locales'
+import { AI_CUSTOM_CATEGORY_ID, CATEGORY_IDS, aiDeckCategoryId, isAiDeckCategory } from '../i18n/locales'
 import { DEFAULT_GEMINI_MODEL } from '../lib/gemini'
 
 const KEYS = {
   players: 'imposter:players',
   categories: 'imposter:categories',
   customAiPack: 'imposter:customAiPack',
+  customDecks: 'imposter:customDecks',
   settings: 'imposter:settings',
   locale: 'imposter:locale',
   lastPlayed: 'imposter:lastPlayed',
@@ -29,6 +30,7 @@ export function recommendedRoundSeconds(playerCount: number): number {
 
 export const DEFAULT_SETTINGS: Settings = {
   imposterCount: 1,
+  randomImposters: false,
   roundSeconds: recommendedRoundSeconds(0),
   roundSecondsCustom: false,
   hintsEnabled: true,
@@ -62,17 +64,19 @@ export function loadPlayers(): string[] {
 }
 export function savePlayers(players: string[]) { safeSet(KEYS.players, players) }
 
-const KNOWN_CATEGORIES = new Set<string>([...CATEGORY_IDS, AI_CUSTOM_CATEGORY_ID])
+const KNOWN_CATEGORIES = new Set<string>(CATEGORY_IDS)
 
 export function loadCategories(): string[] {
   const v = safeGet(KEYS.categories)
   if (!Array.isArray(v)) return []
-  return v.filter((s): s is string => typeof s === 'string' && KNOWN_CATEGORIES.has(s))
+  return v
+    .map((s) => (s === AI_CUSTOM_CATEGORY_ID ? aiDeckCategoryId('legacy') : s))
+    .filter((s): s is string => typeof s === 'string' && (KNOWN_CATEGORIES.has(s) || isAiDeckCategory(s)))
 }
 export function saveCategories(ids: string[]) { safeSet(KEYS.categories, ids) }
 
-export function loadCustomAiPack(): CustomAiPack | null {
-  const v = safeGet(KEYS.customAiPack) as Partial<CustomAiPack> | undefined
+function cleanDeck(raw: unknown, fallbackId: string): CustomAiPack | null {
+  const v = raw as Partial<CustomAiPack> | undefined
   if (!v || typeof v !== 'object') return null
   if (typeof v.topic !== 'string' || !Array.isArray(v.words)) return null
   const words = v.words.filter(
@@ -81,18 +85,25 @@ export function loadCustomAiPack(): CustomAiPack | null {
   )
   if (words.length === 0) return null
   return {
+    id: typeof v.id === 'string' && v.id ? v.id : fallbackId,
     topic: v.topic,
     words,
     createdAt: typeof v.createdAt === 'string' ? v.createdAt : todayISO(),
   }
 }
 
-export function saveCustomAiPack(pack: CustomAiPack | null) {
-  if (!pack) {
-    try { localStorage.removeItem(KEYS.customAiPack) } catch { /* ignore */ }
-    return
+/** All saved AI decks. Migrates the old single-deck key on first read. */
+export function loadCustomDecks(): CustomAiPack[] {
+  const v = safeGet(KEYS.customDecks)
+  if (Array.isArray(v)) {
+    return v.map((d, i) => cleanDeck(d, `d${i}`)).filter((d): d is CustomAiPack => d !== null)
   }
-  safeSet(KEYS.customAiPack, pack)
+  const old = cleanDeck(safeGet(KEYS.customAiPack), 'legacy')
+  return old ? [{ ...old, id: 'legacy' }] : []
+}
+
+export function saveCustomDecks(decks: CustomAiPack[]) {
+  safeSet(KEYS.customDecks, decks)
 }
 
 function clampNumber(value: unknown, fallback: number, min: number, max: number): number {
@@ -110,6 +121,7 @@ export function loadSettings(): Settings {
     : v?.roundSeconds !== undefined && roundSeconds !== LEGACY_DEFAULT_ROUND_SECONDS
   return {
     imposterCount: clampNumber(v?.imposterCount, DEFAULT_SETTINGS.imposterCount, 1, 99),
+    randomImposters: v?.randomImposters === true,
     roundSeconds,
     roundSecondsCustom,
     hintsEnabled: typeof v?.hintsEnabled === 'boolean' ? v.hintsEnabled : DEFAULT_SETTINGS.hintsEnabled,

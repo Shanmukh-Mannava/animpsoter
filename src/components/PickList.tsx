@@ -34,7 +34,7 @@ export function Check({ on }: { on: boolean }) {
       aria-hidden
       className={
         'h-6 w-6 shrink-0 rounded-md border-2 flex items-center justify-center ' +
-        (on ? 'bg-accent border-accent text-ink' : 'border-edge')
+        (on ? 'check-stamp bg-accent border-accent text-ink' : 'border-edge')
       }
     >
       {on && (

@@ -2,7 +2,7 @@ import type { CategoryWord, CustomAiPack, GameState, Round, Settings, Winner } f
 import { startRound, tallyVotes } from './round'
 import {
   loadCategories,
-  loadCustomAiPack,
+  loadCustomDecks,
   loadLastPlayed,
   loadPlayers,
   loadSettings,
@@ -10,7 +10,7 @@ import {
   saveLastPlayed,
   todayISO,
 } from './persistence'
-import { AI_CUSTOM_CATEGORY_ID } from '../i18n/locales'
+import { aiDeckCategoryId, isAiDeckCategory } from '../i18n/locales'
 
 type Action =
   | { type: 'goto'; phase: GameState['phase'] }
@@ -19,7 +19,10 @@ type Action =
   | { type: 'addPlayer'; name: string }
   | { type: 'removePlayer'; index: number }
   | { type: 'toggleCategory'; id: string }
-  | { type: 'setCustomAiPack'; pack: CustomAiPack | null }
+  | { type: 'addCustomDeck'; deck: CustomAiPack }
+  | { type: 'removeCustomDeck'; id: string }
+  | { type: 'addCustomWord'; id: string; word: string; hint: string }
+  | { type: 'removeCustomWord'; id: string; index: number }
   | { type: 'setSettings'; settings: Settings }
   | { type: 'startRound'; words: Record<string, CategoryWord[]>; useCustomAi?: boolean }
   | { type: 'advanceReveal' }
@@ -49,15 +52,15 @@ function clampSettings(settings: Settings, playerCount: number): Settings {
 
 export function initialState(): GameState {
   const players = loadPlayers()
-  const customAiPack = loadCustomAiPack()
+  const customDecks = loadCustomDecks()
   const selectedCategoryIds = loadCategories().filter(
-    (id) => id !== AI_CUSTOM_CATEGORY_ID || Boolean(customAiPack),
+    (id) => !isAiDeckCategory(id) || customDecks.some((d) => aiDeckCategoryId(d.id) === id),
   )
   return {
     phase: 'home',
     players,
     selectedCategoryIds,
-    customAiPack,
+    customDecks,
     settings: clampSettings(loadSettings(), players.length),
     cursor: 0,
     round: null,
@@ -106,7 +109,7 @@ export function reducer(state: GameState, action: Action): GameState {
     }
 
     case 'toggleCategory': {
-      if (action.id === AI_CUSTOM_CATEGORY_ID && !state.customAiPack) return state
+      if (isAiDeckCategory(action.id) && !state.customDecks.some((d) => aiDeckCategoryId(d.id) === action.id)) return state
       const has = state.selectedCategoryIds.includes(action.id)
       const next = has
         ? state.selectedCategoryIds.filter((i) => i !== action.id)
@@ -114,16 +117,44 @@ export function reducer(state: GameState, action: Action): GameState {
       return { ...state, selectedCategoryIds: next }
     }
 
-    case 'setCustomAiPack': {
-      const nextSelected = action.pack
-        ? Array.from(new Set([...state.selectedCategoryIds, AI_CUSTOM_CATEGORY_ID]))
-        : state.selectedCategoryIds.filter((id) => id !== AI_CUSTOM_CATEGORY_ID)
+    case 'addCustomDeck': {
+      const customDecks = [...state.customDecks, action.deck].slice(-12)
       return {
         ...state,
-        customAiPack: action.pack,
-        selectedCategoryIds: nextSelected,
+        customDecks,
+        selectedCategoryIds: Array.from(new Set([...state.selectedCategoryIds, aiDeckCategoryId(action.deck.id)])),
       }
     }
+
+    case 'removeCustomDeck':
+      return {
+        ...state,
+        customDecks: state.customDecks.filter((d) => d.id !== action.id),
+        selectedCategoryIds: state.selectedCategoryIds.filter((id) => id !== aiDeckCategoryId(action.id)),
+      }
+
+    case 'addCustomWord': {
+      const word = action.word.trim()
+      if (!word) return state
+      return {
+        ...state,
+        customDecks: state.customDecks.map((d) =>
+          d.id !== action.id || d.words.some((w) => w.word.toLowerCase() === word.toLowerCase())
+            ? d
+            : { ...d, words: [...d.words, { word, hint: action.hint.trim() || 'Anime' }] },
+        ),
+      }
+    }
+
+    case 'removeCustomWord':
+      return {
+        ...state,
+        customDecks: state.customDecks.map((d) =>
+          d.id !== action.id || d.words.length <= 1
+            ? d
+            : { ...d, words: d.words.filter((_, i) => i !== action.index) },
+        ),
+      }
 
     case 'setSettings':
       return { ...state, settings: clampSettings(action.settings, state.players.length) }
@@ -134,7 +165,7 @@ export function reducer(state: GameState, action: Action): GameState {
         state.selectedCategoryIds,
         action.words,
         state.settings,
-        action.useCustomAi === false ? null : state.customAiPack,
+        action.useCustomAi === false ? null : state.customDecks,
       )
       if (!round) return state
       const today = todayISO()

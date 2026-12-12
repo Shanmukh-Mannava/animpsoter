@@ -1,5 +1,5 @@
 import type { CategoryWord, CustomAiPack, Round, Settings } from './types'
-import { AI_CUSTOM_CATEGORY_ID } from '../i18n/locales'
+import { aiDeckCategoryId, isAiDeckCategory } from '../i18n/locales'
 
 function randomInt(maxExclusive: number): number {
   return Math.floor(Math.random() * maxExclusive)
@@ -10,11 +10,11 @@ export function startRound(
   selectedCategoryIds: string[],
   wordsByCategory: Record<string, CategoryWord[]>,
   settings: Settings,
-  customAiPack: CustomAiPack | null = null,
+  customDecks: CustomAiPack[] | null = null,
 ): Round | null {
   const combinedWords: Record<string, CategoryWord[]> = { ...wordsByCategory }
-  if (customAiPack && customAiPack.words.length > 0) {
-    combinedWords[AI_CUSTOM_CATEGORY_ID] = customAiPack.words
+  for (const deck of customDecks ?? []) {
+    if (deck.words.length > 0) combinedWords[aiDeckCategoryId(deck.id)] = deck.words
   }
 
   const categoriesWithWords = selectedCategoryIds.filter(
@@ -31,14 +31,19 @@ export function startRound(
     const j = randomInt(i + 1)
     ;[indices[i], indices[j]] = [indices[j], indices[i]]
   }
-  const imposterCount = Math.max(1, Math.min(settings.imposterCount, players.length - 1))
+  // Random mode: anywhere from 1 to everyone, each count equally likely.
+  const imposterCount = settings.randomImposters
+    ? 1 + randomInt(players.length)
+    : Math.max(1, Math.min(settings.imposterCount, players.length - 1))
   const imposterIndices = indices.slice(0, imposterCount).sort((a, b) => a - b)
   const starterIndex = randomInt(players.length)
 
   return {
     categoryId,
-    categoryLabel: categoryId === AI_CUSTOM_CATEGORY_ID && customAiPack ? `AI: ${customAiPack.topic}` : undefined,
-    categoryEmoji: categoryId === AI_CUSTOM_CATEGORY_ID ? '✨' : undefined,
+    categoryLabel: isAiDeckCategory(categoryId)
+      ? `AI: ${customDecks?.find((d) => aiDeckCategoryId(d.id) === categoryId)?.topic ?? ''}`
+      : undefined,
+    categoryEmoji: isAiDeckCategory(categoryId) ? '✨' : undefined,
     categoryWords,
     word: pick.word,
     hint: pick.hint,
